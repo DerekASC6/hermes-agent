@@ -33,6 +33,10 @@ from hermes_cli.kanban_ops import (
     _cmd_daemon, _kanban_config, _cmd_dispatch, _cmd_gc, _cmd_repair, _cmd_tail, _cmd_watch,
 )
 from hermes_cli.kanban_parser import build_parser
+from hermes_cli.goals.kanban_loop import (
+    parse_contract_spec,
+    render_goal_contract_block,
+)
 
 
 # --- Flag parsing helpers ---
@@ -360,6 +364,28 @@ def _cmd_create(args: argparse.Namespace) -> int:
     if max_retries is not None and max_retries < 1:
         return _err(f"kanban: --max-retries must be >= 1 (got {max_retries}); "
                     "use 1 to trip on the first failure.", 2)
+
+    # A completion contract rides in the card body as a fenced block, so the worker reads the same
+    # definition of done that the goal judge grades against. Appending it here (rather than
+    # storing it in a separate column) keeps the card self-contained: a worker that only reads
+    # the body still sees the contract.
+    goal_contract_spec = getattr(args, "goal_contract", None)
+    if goal_contract_spec:
+        if not getattr(args, "goal_mode", False):
+            return _err("kanban: --goal-contract requires --goal", 2)
+        try:
+            contract = parse_contract_spec(goal_contract_spec)
+        except ValueError as exc:
+            return _err(f"kanban: --goal-contract: {exc}", 2)
+        if contract.is_empty():
+            return _err(
+                "kanban: --goal-contract parsed to an empty contract. Use inline "
+                "'field: value' lines, e.g. 'outcome: ...' / 'verification: ...'.",
+                2,
+            )
+        block = render_goal_contract_block(contract)
+        body = f"{body.rstrip()}\n\n{block}\n" if body else f"{block}\n"
+
     with kbc.connect_closing() as conn:
         task_id = kb.create_task(
             conn, title=args.title, body=body, assignee=args.assignee,
