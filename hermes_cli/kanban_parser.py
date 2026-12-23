@@ -211,6 +211,11 @@ _SPECS = [
                   "review). Best for open-ended cards one shot rarely finishes."),
         _arg("--goal-max-turns", type=int, metavar="N", dest="goal_max_turns",
              help="Turn budget for --goal workers (default 250). Ignored without --goal."),
+        _arg("--goal-contract", metavar="SPEC", dest="goal_contract",
+             help="Completion contract for a --goal worker, as inline 'field: value' lines "
+                  "(outcome/verification/constraints/boundaries/stop when). Rendered into the "
+                  "card body as a fenced goal-contract block, so the worker and the goal judge "
+                  "share one definition of done. Requires --goal."),
         _arg("--initial-status", choices=sorted(kc.VALID_INITIAL_STATUSES), default="running",
              help="Initial card status. Use 'blocked' for cards "
                   "that require immediate human ops (R3 gate) "
